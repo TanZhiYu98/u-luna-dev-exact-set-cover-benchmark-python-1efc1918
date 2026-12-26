@@ -1,5 +1,4 @@
 import os
-import sys
 
 
 def reduce_rows(R, rows):
@@ -55,7 +54,7 @@ def solve(U, rows):
     P = [0] * (n + 1)
     for i in range(n):
         P[i + 1] = P[i] + sizes[i]
-    total = P[n]
+    all_rows = (1 << n) - 1
 
     # providers per element (as lists, already in descending row size)
     prov = {}
@@ -64,12 +63,13 @@ def solve(U, rows):
     while e_bits:
         low = e_bits & -e_bits
         e_bits ^= low
-        lst = [r for r in rows if r & low]
-        prov[low] = lst
+        providers = []
         m = 0
         for i, r in enumerate(rows):
             if r & low:
+                providers.append(r)
                 m |= 1 << i
+        prov[low] = providers
         pmask[low] = m
     order = sorted(prov, key=lambda b: len(prov[b]))
 
@@ -120,6 +120,24 @@ def solve(U, rows):
                     return True
             fail[R] = 1
             return False
+        if b == 2:
+            largest = sizes[0]
+            for S in prov[e]:
+                q = R & ~S
+                if not q:
+                    return True
+                if pc(q) > largest:
+                    continue
+                # A second row must provide every element left by S.
+                possible = all_rows
+                while q and possible:
+                    bit = q & -q
+                    q ^= bit
+                    possible &= pmask[bit]
+                if possible:
+                    return True
+            fail[R] = 2
+            return False
         lim = P[b - 1 if b - 1 <= n else n]
         cands = []
         for S in prov[e]:
@@ -145,9 +163,8 @@ def solve(U, rows):
 
 
 def main():
-    din, dout = "/input", "/output"
-    if len(sys.argv) == 3:  # local testing: main.py <input dir> <output dir>
-        din, dout = sys.argv[1], sys.argv[2]
+    din = os.environ.get("MAKEFUN_INPUT_DIR") or "/input"
+    dout = os.environ.get("MAKEFUN_OUTPUT_DIR") or "/output"
     name = sorted(x for x in os.listdir(din) if x.endswith(".in"))[0]
     with open(os.path.join(din, name), "r") as f:
         tok = f.read().split()
